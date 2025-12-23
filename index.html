@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Bee Swarm Blueberries Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(#0f172a, #020617);
+      color: #f0f9ff;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #facc15;
+      text-shadow: 1px 1px #000;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+    button {
+      background: #fbbf24;
+      color: #0f172a;
+      font-weight: bold;
+    }
+    .reset {
+      background: #ef4444;
+      color: white;
+    }
+    .stats {
+      text-align: center;
+    }
+    .progress-container {
+      background: #334155;
+      border-radius: 12px;
+      height: 25px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #facc15;
+      color: #0f172a;
+      font-weight: bold;
+      text-align: center;
+      width: 0%;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🐝 Blueberries Tracker</h1>
+
+<div class="card">
+  <label>Blueberries gagnées cette session :</label>
+  <input type="number" id="inputBlueberries" placeholder="ex : 1200">
+  <button onclick="addBlueberries()">Ajouter</button>
+  <button class="reset" onclick="resetData()">Reset</button>
+</div>
+
+<div class="card stats">
+  <p>🫐 Total : <strong><span id="total">0</span></strong></p>
+  <p>📊 Moyenne / session : <strong><span id="average">0</span></strong></p>
+  <p>🎯 Objectif :
+    <input type="number" id="goal" value="25000" style="width:120px">
+  </p>
+  <p>📈 Sessions restantes : <strong><span id="remaining">∞</span></strong></p>
+  <div class="progress-container">
+    <div class="progress-bar" id="progressBar">0%</div>
+  </div>
+</div>
+
+<div class="card">
+  <canvas id="chart"></canvas>
+</div>
+
+<script>
+  let sessions = JSON.parse(localStorage.getItem("sessions")) || [];
+
+  const ctx = document.getElementById("chart").getContext("2d");
+  const chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: sessions.map(s => s.date),
+      datasets: [{
+        label: "Total Blueberries",
+        data: sessions.map(s => s.total),
+        borderColor: "#facc15",
+        borderWidth: 2,
+        fill: false,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+
+  function updateStats() {
+    let total = sessions.reduce((sum, s) => sum + s.value, 0);
+    let avg = sessions.length ? Math.round(total / sessions.length) : 0;
+    let goal = Number(document.getElementById("goal").value);
+
+    document.getElementById("total").textContent = total;
+    document.getElementById("average").textContent = avg;
+
+    let remaining = avg ? Math.ceil((goal - total) / avg) : "∞";
+    document.getElementById("remaining").textContent = remaining;
+
+    let percent = goal ? Math.min(100, Math.round((total / goal) * 100)) : 0;
+    let bar = document.getElementById("progressBar");
+    bar.style.width = percent + "%";
+    bar.textContent = percent + "%";
+  }
+
+  function addBlueberries() {
+    let input = document.getElementById("inputBlueberries");
+    let value = Number(input.value);
+    if (!value) return;
+
+    let total = sessions.length
+      ? sessions[sessions.length - 1].total + value
+      : value;
+
+    let date = new Date().toLocaleDateString();
+
+    sessions.push({ value, total, date });
+    localStorage.setItem("sessions", JSON.stringify(sessions));
+
+    chart.data.labels.push(date);
+    chart.data.datasets[0].data.push(total);
+    chart.update();
+
+    input.value = "";
+    updateStats();
+  }
+
+  function resetData() {
+    if (!confirm("Tout remettre à zéro ?")) return;
+    sessions = [];
+    localStorage.removeItem("sessions");
+    chart.data.labels = [];
+    chart.data.datasets[0].data = [];
+    chart.update();
+    updateStats();
+  }
+
+  updateStats();
+</script>
+
+</body>
+</html>
